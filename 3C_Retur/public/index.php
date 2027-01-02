@@ -9,18 +9,26 @@ if ($path !== '/' && is_file(__DIR__ . $path)) {
 }
 
 $routes = [
-    'POST /api/auth/login'   => 'login',
-    'POST /api/auth/refresh' => 'refresh',
-    'POST /api/auth/logout'  => 'logout',
-    'GET /api/auth/me'       => 'me',
+    ['POST',   '/api/auth/login',     AuthHandler::class,    'login'],
+    ['POST',   '/api/auth/refresh',   AuthHandler::class,    'refresh'],
+    ['POST',   '/api/auth/logout',    AuthHandler::class,    'logout'],
+    ['GET',    '/api/auth/me',        AuthHandler::class,    'me'],
+    ['GET',    '/api/products',       ProductHandler::class, 'index'],
+    ['POST',   '/api/products',       ProductHandler::class, 'store'],
+    ['GET',    '/api/products/(\d+)', ProductHandler::class, 'show'],
+    ['PUT',    '/api/products/(\d+)', ProductHandler::class, 'update'],
+    ['DELETE', '/api/products/(\d+)', ProductHandler::class, 'destroy'],
+    ['GET',    '/api/stocks',         StockHandler::class,   'index'],
 ];
 
 try {
-    $action = $routes[$_SERVER['REQUEST_METHOD'] . ' ' . $path] ?? null;
-    if ($action === null) {
-        throw new HttpException(404, 'Endpoint tidak ditemukan');
+    foreach ($routes as [$method, $pattern, $class, $action]) {
+        if ($_SERVER['REQUEST_METHOD'] === $method && preg_match('#^' . $pattern . '$#', $path, $match)) {
+            (new $class())->$action(...array_map('intval', array_slice($match, 1)));
+            exit;
+        }
     }
-    (new AuthHandler())->$action();
+    throw new HttpException(404, 'Endpoint tidak ditemukan');
 } catch (HttpException $e) {
     Response::json($e->status, ['message' => $e->getMessage()]);
 } catch (Throwable $e) {
